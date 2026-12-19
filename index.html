@@ -22,32 +22,12 @@
     />
     <link rel="stylesheet" href="/site.css" />
     <style>
-      /* The name is drawn twice: as text (what screen readers, search and the
-         no-WebGL fallback get) and as 3D blocks on a canvas behind the page.
-         Once the blocks are drawn the text keeps its space but isn't painted. */
       .hero {
-        position: relative;
         padding: clamp(2.5rem, 7vw, 6rem) var(--gutter) clamp(2rem, 5vw, 3.5rem);
         display: flex;
         flex-direction: column;
         align-items: flex-start;
         gap: 1.4rem;
-        overflow: hidden;
-      }
-
-      .stage {
-        position: absolute;
-        inset: 0;
-      }
-
-      .stage canvas {
-        display: block;
-        width: 100%;
-        height: 100%;
-      }
-
-      .hero > :not(.stage) {
-        position: relative;
       }
 
       .kicker {
@@ -69,10 +49,6 @@
 
       .name span {
         display: block;
-      }
-
-      .name.is-drawn {
-        color: transparent;
       }
 
       .lede {
@@ -134,9 +110,8 @@
   </head>
   <body>
     <header class="hero">
-      <div class="stage" id="stage" aria-hidden="true"></div>
       <p class="kicker">Lawyer and software engineer</p>
-      <h1 class="name" id="name"><span>Adam</span> <span>Friedl</span></h1>
+      <h1 class="name"><span>Adam</span> <span>Friedl</span></h1>
       <p class="lede">
         I spent a decade-plus as a legal aid lawyer and in court reform, then nearly a decade
         building software. I care most about work that helps people get something they need.
@@ -167,206 +142,8 @@
             appeals.
           </p>
         </li>
-        <li>
-          <span class="num">03</span>
-          <h2>Build things that can't do harm by accident.</h2>
-          <p>
-            An operations agent that investigates cluster incidents and recommends a fix, but by
-            design can't change anything itself.
-          </p>
-        </li>
       </ol>
     </main>
 
-    <script>
-      // The 3D name. Loads three.js only after the page has painted, and only
-      // where it can run and motion is welcome; otherwise the text name stays.
-      (function () {
-        'use strict';
-        var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        var gl = (function () {
-          try {
-            var c = document.createElement('canvas');
-            return !!(c.getContext('webgl') || c.getContext('experimental-webgl'));
-          } catch (e) {
-            return false;
-          }
-        })();
-        if (reduced || !gl) return;
-
-        function start() {
-          var s = document.createElement('script');
-          s.src = '/vendor/three.r128.min.js';
-          s.onload = function () {
-            var fonts = document.fonts && document.fonts.load
-              ? document.fonts.load("700 100px 'IBM Plex Sans Condensed'")
-              : Promise.resolve();
-            fonts.catch(function () {}).then(init);
-          };
-          document.body.appendChild(s);
-        }
-        if (document.readyState === 'complete') start();
-        else window.addEventListener('load', start);
-
-        function init() {
-          var stage = document.getElementById('stage');
-          var nameEl = document.getElementById('name');
-          var renderer;
-          try {
-            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-          } catch (e) {
-            return;
-          }
-          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-          renderer.setClearColor(0x000000, 0);
-          stage.appendChild(renderer.domElement);
-
-          // Sample the name's letters into points, one per block.
-          var small = window.innerWidth < 700;
-          var W = 1400, H = 560, STEP = small ? 8 : 6, FS = 300;
-          var c = document.createElement('canvas');
-          c.width = W;
-          c.height = H;
-          var x2 = c.getContext('2d');
-          x2.fillStyle = '#000';
-          x2.textBaseline = 'alphabetic';
-          x2.font = "700 " + FS + "px 'IBM Plex Sans Condensed', 'Arial Narrow', Arial, sans-serif";
-          x2.fillText('Adam', 0, FS * 0.78);
-          x2.fillText('Friedl', 0, FS * 0.78 + FS * 0.9);
-          var data = x2.getImageData(0, 0, W, H).data, pts = [];
-          var minX = W, maxX = 0, minY = H, maxY = 0;
-          for (var py = 0; py < H; py += STEP)
-            for (var px = 0; px < W; px += STEP)
-              if (data[(py * W + px) * 4 + 3] > 128) {
-                pts.push(px, py);
-                if (px < minX) minX = px;
-                if (px > maxX) maxX = px;
-                if (py < minY) minY = py;
-                if (py > maxY) maxY = py;
-              }
-          var N = pts.length / 2, TW = maxX - minX, TH = maxY - minY;
-          var homes = new Float32Array(N * 2);
-          for (var i = 0; i < N; i++) {
-            homes[i * 2] = pts[i * 2] - minX - TW / 2;
-            homes[i * 2 + 1] = -(pts[i * 2 + 1] - minY - TH / 2);
-          }
-
-          var scene = new THREE.Scene();
-          var FOV = 30, DIST = 100;
-          var camera = new THREE.PerspectiveCamera(FOV, 1, 1, 500);
-          camera.position.set(0, 0, DIST);
-          scene.add(new THREE.HemisphereLight(0xffffff, 0x2a3a66, 1.0));
-          var sun = new THREE.DirectionalLight(0xffffff, 0.35);
-          sun.position.set(-0.6, 0.8, 1);
-          scene.add(sun);
-
-          var geo = new THREE.BoxGeometry(STEP * 0.86, STEP * 0.86, STEP * 3);
-          var mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), N);
-          var group = new THREE.Group();
-          group.add(mesh);
-          scene.add(group);
-          var WHITE = new THREE.Color(0xffffff), AMBER = new THREE.Color(0xffb020), col = new THREE.Color();
-          var pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), heat = new Float32Array(N);
-          var dummy = new THREE.Object3D();
-          for (i = 0; i < N; i++) {
-            var a = Math.random() * Math.PI * 2, r = 600 + Math.random() * 900;
-            pos[i * 3] = homes[i * 2] + Math.cos(a) * r;
-            pos[i * 3 + 1] = homes[i * 2 + 1] + Math.sin(a) * r * 0.6;
-            pos[i * 3 + 2] = (Math.random() - 0.3) * 900;
-            heat[i] = 1;
-          }
-
-          // Fit the blocks over the text name, so the layout doesn't move.
-          var scale = 1;
-          function fit() {
-            var hr = stage.getBoundingClientRect(), w = Math.max(1, hr.width), h = Math.max(1, hr.height);
-            renderer.setSize(w, h, false);
-            camera.aspect = w / h;
-            camera.updateProjectionMatrix();
-            var visH = 2 * DIST * Math.tan((FOV * Math.PI) / 360), wpx = visH / h;
-            var range = document.createRange();
-            range.selectNodeContents(nameEl);
-            var r = range.getBoundingClientRect();
-            scale = Math.min((r.width * wpx) / TW, (r.height * wpx * 0.92) / TH);
-            group.scale.set(scale, scale, scale);
-            group.position.x = -(visH * camera.aspect) / 2 + (r.left - hr.left) * wpx + (TW * scale) / 2;
-            group.position.y = visH / 2 - (r.top - hr.top + r.height / 2) * wpx;
-          }
-          fit();
-          nameEl.classList.add('is-drawn');
-          window.addEventListener('resize', fit);
-          if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
-
-          var pointer = new THREE.Vector2(), inside = false;
-          var ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit = new THREE.Vector3();
-          window.addEventListener('pointermove', function (e) {
-            var r = stage.getBoundingClientRect();
-            inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-            pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
-            pointer.y = -(((e.clientY - r.top) / r.height) * 2 - 1);
-          }, { passive: true });
-          document.addEventListener('pointerleave', function () { inside = false; });
-
-          // Pause while the hero is off screen.
-          var visible = true;
-          if (window.IntersectionObserver)
-            new IntersectionObserver(function (es) { visible = es[0].isIntersecting; }).observe(stage);
-
-          var last = 0, settled = false;
-          function frame(now) {
-            requestAnimationFrame(frame);
-            if (!visible) return;
-            var t = now / 1000, dt = Math.min(1 / 30, Math.max(0.001, t - (last || t)));
-            last = t;
-            var lx = 1e6, ly = 1e6;
-            if (inside) {
-              ray.setFromCamera(pointer, camera);
-              if (ray.ray.intersectPlane(plane, hit)) {
-                lx = (hit.x - group.position.x) / scale;
-                ly = (hit.y - group.position.y) / scale;
-              }
-            }
-            group.rotation.y += ((inside ? pointer.x * 0.2 : Math.sin(t * 0.4) * 0.06) - group.rotation.y) * 0.05;
-            group.rotation.x += ((inside ? -pointer.y * 0.12 : 0) - group.rotation.x) * 0.05;
-
-            // Once everything has landed and nothing is being pushed, skip the physics.
-            if (settled && !inside) {
-              renderer.render(scene, camera);
-              return;
-            }
-            var K = 34, D = 7.5, R = 110, moving = 0;
-            for (var i = 0; i < N; i++) {
-              var a = i * 3, hx = homes[i * 2], hy = homes[i * 2 + 1];
-              var ax = (hx - pos[a]) * K - vel[a] * D, ay = (hy - pos[a + 1]) * K - vel[a + 1] * D, az = -pos[a + 2] * K - vel[a + 2] * D;
-              var dx = pos[a] - lx, dy = pos[a + 1] - ly, d2 = dx * dx + dy * dy;
-              if (d2 < R * R) {
-                var d = Math.sqrt(d2) || 1, f = 1 - d / R;
-                f *= f;
-                ax += (dx / d) * f * 9000;
-                ay += (dy / d) * f * 9000;
-                az += f * 7000;
-              }
-              vel[a] += ax * dt; vel[a + 1] += ay * dt; vel[a + 2] += az * dt;
-              pos[a] += vel[a] * dt; pos[a + 1] += vel[a + 1] * dt; pos[a + 2] += vel[a + 2] * dt;
-              var off = Math.abs(pos[a] - hx) + Math.abs(pos[a + 1] - hy) + Math.abs(pos[a + 2]);
-              if (off > 0.5 || heat[i] > 0.02) moving++;
-              var want = Math.min(1, off / 60);
-              heat[i] += (want - heat[i]) * 0.12;
-              col.copy(WHITE).lerp(AMBER, heat[i]);
-              mesh.setColorAt(i, col);
-              dummy.position.set(pos[a], pos[a + 1], pos[a + 2]);
-              dummy.rotation.set(off * 0.004, off * 0.006, 0);
-              dummy.updateMatrix();
-              mesh.setMatrixAt(i, dummy.matrix);
-            }
-            mesh.instanceMatrix.needsUpdate = true;
-            mesh.instanceColor.needsUpdate = true;
-            settled = moving === 0;
-            renderer.render(scene, camera);
-          }
-          requestAnimationFrame(frame);
-        }
-      })();
-    </script>
   </body>
 </html>
