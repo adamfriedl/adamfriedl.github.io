@@ -1,18 +1,20 @@
 /* Shared styles for adamfriedl.com. Page-specific styles stay inline in each page.
-   Dark on screen; light when printed (see the print block at the end). */
+   Light, like a sheet of paper; plain black on white when printed. */
 
 :root {
-  --bg: #0A0E1A;
-  --surface: #10172A;
-  --ink: #E8ECF5;
-  --muted: #A3ACC0;
-  --accent: #FFB020;
-  --rule: #263048;
+  --bg: #F4F5F7;
+  --surface: #FFFFFF;
+  --ink: #3A4152;
+  --heading: #1B1F2A;
+  --muted: #6B7180;
+  --accent: #3049E0;
+  --rule: #E3E6EC;
   --gutter: clamp(1.25rem, 5vw, 4.5rem);
-  --display: 'IBM Plex Sans Condensed', 'Arial Narrow', Arial, sans-serif;
-  --body: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
+  --display: 'Schibsted Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  --body: 'Schibsted Grotesk', 'Helvetica Neue', Arial, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
-  color-scheme: dark;
+  color-scheme: light;
+  text-underline-offset: 0.18em;
 }
 
 * {
@@ -50,7 +52,7 @@ button:focus-visible {
   color: var(--muted);
 }
 
-/* Link row: amber, mono, underlined. */
+/* Link row: accent, mono, underlined. */
 .links {
   display: flex;
   flex-wrap: wrap;
@@ -86,7 +88,7 @@ button:focus-visible {
   font-weight: 700;
   font-size: 1.5rem;
   line-height: 1;
-  color: #fff;
+  color: var(--heading);
   text-decoration: none;
 }
 
@@ -123,7 +125,7 @@ button:focus-visible {
   font-size: clamp(2.25rem, 5vw, 3.25rem);
   font-weight: 700;
   line-height: 1.05;
-  color: #fff;
+  color: var(--heading);
   margin-bottom: 1.5rem;
 }
 
