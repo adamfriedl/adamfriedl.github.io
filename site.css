@@ -5,6 +5,7 @@
   --bg: #0A0E1A;
   --surface: #10172A;
   --ink: #E8ECF5;
+  --heading: #fff;
   --muted: #A3ACC0;
   --accent: #FFB020;
   --rule: #263048;
@@ -86,7 +87,7 @@ button:focus-visible {
   font-weight: 700;
   font-size: 1.5rem;
   line-height: 1;
-  color: #fff;
+  color: var(--heading);
   text-decoration: none;
 }
 
@@ -123,7 +124,7 @@ button:focus-visible {
   font-size: clamp(2.25rem, 5vw, 3.25rem);
   font-weight: 700;
   line-height: 1.05;
-  color: #fff;
+  color: var(--heading);
   margin-bottom: 1.5rem;
 }
 
